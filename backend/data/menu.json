@@ -1,0 +1,19 @@
+[
+  { "name": "Chechebsa", "category": "Breakfast", "price": 250, "image": "/images/breakfast/chechebsa.jpg" },
+  { "name": "Ful", "category": "Breakfast", "price": 220, "image": "/images/breakfast/ful.jpg" },
+  { "name": "Kinche", "category": "Breakfast", "price": 180, "image": "/images/breakfast/kinche.jpg" },
+  { "name": "Genfo", "category": "Breakfast", "price": 170, "image": "/images/breakfast/genfo.jpg" },
+  { "name": "Egg Firfir", "category": "Breakfast", "price": 240, "image": "/images/breakfast/egg-firfir.jpg" },
+  
+  { "name": "Kitfo", "category": "Traditional Beef Dishes", "price": 850, "image": "/images/beef/kitfo.jpg" },
+  { "name": "Special Kitfo", "category": "Traditional Beef Dishes", "price": 980, "image": "/images/beef/special-kitfo.jpg" },
+  { "name": "Lebleb Kitfo", "category": "Traditional Beef Dishes", "price": 900, "image": "/images/beef/lebleb-kitfo.jpg" },
+  { "name": "Tibs", "category": "Traditional Beef Dishes", "price": 760, "image": "/images/beef/tibs.jpg" },
+  { "name": "Derek Tibs", "category": "Traditional Beef Dishes", "price": 780, "image": "/images/beef/derek-tibs.jpg" },
+
+  { "name": "Doro Wat", "category": "Chicken Dishes", "price": 780, "image": "/images/chicken/doro-wat.jpg" },
+  { "name": "Chicken Tibs", "category": "Chicken Dishes", "price": 700, "image": "/images/chicken/chicken-tibs.jpg" },
+  { "name": "Roasted Chicken", "category": "Chicken Dishes", "price": 760, "image": "/images/chicken/roasted-chicken.jpg" },
+  { "name": "Grilled Chicken", "category": "Chicken Dishes", "price": 720, "image": "/images/chicken/grilled-chicken.jpg" },
+  { "name": "Chicken Cutlet", "category": "Chicken Dishes", "price": 650, "image": "/images/chicken/chicken-cutlet.jpg" }
+]

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/orderService';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +32,13 @@ const PAYMENT_METHODS = [
   { id: 'awash', name: 'Awash Bank', icon: '🦁', description: 'Pay by Awash mobile banking at the hotel' },
   { id: 'dashen', name: 'Dashen Bank (Amole)', icon: '💳', description: 'Pay by Amole at the hotel' }
 ];
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const inputClass =
+  'w-full p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-amber-500/20 text-gray-900 dark:text-white';
+
+const labelClass = 'block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-2';
 
 /* ------------------------------------------------------------------
    Helpers: read the real values from the cart (which comes from the menu)
@@ -83,8 +90,18 @@ const Checkout = () => {
 
   const [selectedCity, setSelectedCity] = useState('Jimma');
   const [specificAddress, setSpecificAddress] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [notes, setNotes] = useState('');
   const [payment, setPayment] = useState('pay_at_hotel');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Pre-fill the email (and phone, if the account has one) from the signed-in account
+  useEffect(() => {
+    if (!user) return;
+    setCustomerEmail((prev) => prev || user.email || '');
+    setCustomerPhone((prev) => prev || user.phone || '');
+  }, [user]);
 
   // Total calculated from the real menu price x quantity of each food
   const calculatedTotal = cart.reduce(
@@ -94,7 +111,12 @@ const Checkout = () => {
 
   const selectedMethod = PAYMENT_METHODS.find((m) => m.id === payment);
 
+  const emailOk = EMAIL_RE.test(customerEmail.trim());
+  const step1Valid = specificAddress.trim() && customerPhone.trim().length >= 7 && emailOk;
+
   const handlePlaceOrder = async () => {
+    if (isSubmitting) return;
+
     if (!user) {
       toast.error('Please login to place an order');
       navigate('/login');
@@ -104,6 +126,12 @@ const Checkout = () => {
     if (cart.length === 0) {
       toast.error('Your cart is empty');
       navigate('/menu');
+      return;
+    }
+
+    if (!step1Valid) {
+      toast.error('Please add your address, phone and a valid email.');
+      setStep(1);
       return;
     }
 
@@ -121,10 +149,12 @@ const Checkout = () => {
         // customer info (old fields kept so Profile page still works)
         customer: officialCustomerName,
         customerName: officialCustomerName,
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim(),
         user: {
           id: user?._id || user?.id || null,
           name: officialCustomerName,
-          email: user?.email || null
+          email: customerEmail.trim() || user?.email || null
         },
 
         // food info: name + real menu price + quantity
@@ -142,6 +172,7 @@ const Checkout = () => {
 
         city: selectedCity,
         specificAddress: specificAddress.trim(),
+        notes: notes.trim(),
 
         // payment: nothing is paid online, staff mark it Paid after collecting money
         paymentMethod: payment,
@@ -153,11 +184,12 @@ const Checkout = () => {
 
       await orderService.create(orderData);
       clearCart();
-      toast.success('🎉 Food order placed! Please pay physically at the hotel.');
+      toast.success('🎉 Food order sent! Please pay physically at the hotel. We will confirm it soon.');
       navigate('/profile');
     } catch (error) {
       console.error('Order submission error:', error);
-      toast.error('Order placement failed');
+      // Show the real reason from the server, like RoomBooking does
+      toast.error(error.response?.data?.message || 'Could not send the order. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -188,15 +220,44 @@ const Checkout = () => {
 
         {step === 1 && (
           <div className="space-y-6">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Delivery Address & Region</h2>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Contact, Delivery Address & Region</h2>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Phone</label>
+                <input
+                  type="tel"
+                  maxLength={30}
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="09..."
+                  required
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Email</label>
+                <input
+                  type="email"
+                  maxLength={150}
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  className={inputClass}
+                />
+                {customerEmail && !emailOk && (
+                  <p className="text-xs text-red-500 mt-1">Please enter a valid email.</p>
+                )}
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-2">
-                Select Regional City
-              </label>
+              <label className={labelClass}>Select Regional City</label>
               <select
                 value={selectedCity}
                 onChange={(e) => setSelectedCity(e.target.value)}
-                className="w-full p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-amber-500/20 text-gray-900 dark:text-white font-medium"
+                className={`${inputClass} font-medium`}
               >
                 {ETHIOPIAN_CITIES.map((city) => (
                   <option key={city} value={city}>{city}</option>
@@ -205,22 +266,32 @@ const Checkout = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-2">
-                Specific Location / Neighborhood / Street Address
-              </label>
+              <label className={labelClass}>Specific Location / Neighborhood / Street Address</label>
               <textarea
                 value={specificAddress}
                 onChange={(e) => setSpecificAddress(e.target.value)}
                 rows="3"
-                className="w-full p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl outline-none focus:ring-2 focus:ring-amber-500/20 text-gray-900 dark:text-white"
+                className={inputClass}
                 placeholder="e.g., Mendera Kochi, near University main gate, house #142"
                 required
               ></textarea>
             </div>
 
+            <div>
+              <label className={labelClass}>Special request (optional)</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows="2"
+                maxLength={500}
+                className={inputClass}
+                placeholder="e.g., less spicy, no onions"
+              ></textarea>
+            </div>
+
             <button
               onClick={() => setStep(2)}
-              disabled={!specificAddress.trim()}
+              disabled={!step1Valid}
               className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-black rounded-xl font-extrabold transition disabled:opacity-50 cursor-pointer shadow-md"
             >
               Continue to Payment
@@ -294,8 +365,13 @@ const Checkout = () => {
 
             <div className="bg-gray-50 dark:bg-gray-900/60 p-4 rounded-xl text-xs space-y-2 border border-gray-100 dark:border-gray-800">
               <p className="text-gray-700 dark:text-gray-300"><strong>Customer:</strong>{' '}<span>{getAccountName(user)}</span></p>
+              <p className="text-gray-700 dark:text-gray-300"><strong>Phone:</strong>{' '}<span>{customerPhone}</span></p>
+              <p className="text-gray-700 dark:text-gray-300"><strong>Email:</strong>{' '}<span>{customerEmail}</span></p>
               <p className="text-gray-700 dark:text-gray-300"><strong>City:</strong>{' '}<span>{selectedCity}</span></p>
               <p className="text-gray-700 dark:text-gray-300"><strong>Specific Address:</strong>{' '}<span>{specificAddress}</span></p>
+              {notes.trim() && (
+                <p className="text-gray-700 dark:text-gray-300"><strong>Special request:</strong>{' '}<span>{notes}</span></p>
+              )}
               <p className="text-gray-700 dark:text-gray-300"><strong>Payment Method:</strong>{' '}<span>{selectedMethod?.name || payment}</span></p>
               <p className="text-amber-700 dark:text-amber-300">
                 <strong>Payment:</strong>{' '}
@@ -316,7 +392,7 @@ const Checkout = () => {
                 disabled={isSubmitting}
                 className="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-extrabold transition cursor-pointer shadow-lg shadow-emerald-600/20 disabled:opacity-50"
               >
-                {isSubmitting ? 'Placing Order...' : 'Confirm & Place Order'}
+                {isSubmitting ? 'Sending Order...' : 'Confirm & Place Order'}
               </button>
             </div>
           </div>

@@ -119,7 +119,7 @@ export const siteTexts = [
 
   // ===== Login / Register =====
   ["Back to Home", "ወደ መነሻ ተመለስ", "Gara Manaatti Deebi’i"],
-  ["Welcome Back", "እንኳን ደህና መጡ", "Baga Nagaan Deebitan"],
+  ["Welcome Back", "እንኳን ደህና መጡ", "Baga Nagaan dhuftan"],
   ["Sign in to access your orders & reservations", "ትዕዛዞችዎንና ቦታ ማስያዣዎችዎን ለማየት ይግቡ", "Ajajoota fi iddoo qabannoo keessan argachuuf seenaa"],
   ["Password", "የይለፍ ቃል", "Jecha Icciitii"],
   ["Forgot?", "ረሱት?", "Dagatteettaa?"],
@@ -127,7 +127,7 @@ export const siteTexts = [
   ["Signing in...", "በመግባት ላይ...", "Seenaa jira..."],
   ["Don't have an account?", "አካውንት የለዎትም?", "Akkaawuntii hin qabduu?"],
   ["Create an account", "አካውንት ይክፈቱ", "Akkaawuntii Banaa"],
-  ["Welcome back!", "እንኳን ደህና መጡ!", "Baga nagaan deebitan!"],
+  ["Welcome back!", "እንኳን ደህና መጡ!", "Baga nagaan dhuftan!"],
   ["Create Account", "አካውንት ክፈት", "Akkaawuntii Uumi"],
   ["Join Habesha Restaurant to place orders and book tables", "ትዕዛዝ ለመስጠትና ጠረጴዛ ለመያዝ ሀበሻ ምግብ ቤትን ይቀላቀሉ", "Ajaja kennuu fi minjaala qabachuuf Mana Nyaataa Habeshaa Makamaa"],
   ["Full Name", "ሙሉ ስም", "Maqaa Guutuu"],

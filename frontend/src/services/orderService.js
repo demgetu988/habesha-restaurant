@@ -2,12 +2,37 @@ import api from './api';
 
 const ORDERS_STORAGE_KEY = 'habesha_orders';
 
+// Same token lookup as roomBookingService, so the server knows who is ordering.
+const getToken = () => {
+  const direct =
+    localStorage.getItem('token') ||
+    localStorage.getItem('authToken') ||
+    localStorage.getItem('accessToken');
+  if (direct) return direct;
+
+  for (const key of ['user', 'userInfo', 'auth', 'habesha_user']) {
+    try {
+      const obj = JSON.parse(localStorage.getItem(key));
+      if (obj?.token) return obj.token;
+    } catch {
+      /* not JSON: skip */
+    }
+  }
+  return null;
+};
+
+const authConfig = () => {
+  const token = getToken();
+  return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+};
+
 export const orderService = {
-  // Create a new food order from the customer checkout
+  // Create a new food order from the customer checkout.
+  // IMPORTANT: if the server fails, this THROWS, so Checkout shows an error
+  // instead of pretending the order was sent (the server is what sends the email).
   create: async (orderData) => {
     const currentOrders = orderService._getLocalOrders();
 
-    // Ordinary order number: 1, 2, 3 ... (never repeats, even if orders are removed)
     const highestNumber = currentOrders.reduce(
       (max, o) => Math.max(max, Number(o.orderNumber) || 0),
       currentOrders.length
@@ -18,8 +43,8 @@ export const orderService = {
     // local time (not UTC), e.g. "2026-11-06 22:07"
     const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-    const newOrder = {
-      _id: `ORD-${now.getTime()}`,
+    // No fake "_id" is sent: the database creates the real one.
+    const payload = {
       orderNumber: highestNumber + 1,
       createdAt: now.toISOString(),
       date: localDate,
@@ -27,33 +52,25 @@ export const orderService = {
       ...orderData
     };
 
-    try {
-      const response = await api.post('/orders', newOrder);
-      const apiData = response?.data && typeof response.data === 'object' ? response.data : {};
+    // No try/catch here on purpose: a failed request must reach the Checkout page.
+    const response = await api.post('/orders', payload, authConfig());
+    const apiData = response?.data && typeof response.data === 'object' ? response.data : {};
 
-      // Merge so the customer name, food names and prices we collected at checkout
-      // are never lost, even if the backend returns fewer fields.
-      const savedOrder = { ...newOrder, ...apiData };
+    // Keep what we collected at checkout, then let the server's values win (real _id, order number).
+    const savedOrder = { ...payload, ...apiData };
+    if (!savedOrder._id && !savedOrder.id) savedOrder._id = `ORD-${now.getTime()}`;
 
-      localStorage.setItem(
-        ORDERS_STORAGE_KEY,
-        JSON.stringify([savedOrder, ...currentOrders])
-      );
-      return savedOrder;
-    } catch (error) {
-      console.warn('Backend API offline, saving order locally.');
-      localStorage.setItem(
-        ORDERS_STORAGE_KEY,
-        JSON.stringify([newOrder, ...currentOrders])
-      );
-      return newOrder;
-    }
+    localStorage.setItem(
+      ORDERS_STORAGE_KEY,
+      JSON.stringify([savedOrder, ...currentOrders])
+    );
+    return savedOrder;
   },
 
   // Fetch all orders for Admin & Profile
   getAllOrders: async () => {
     try {
-      const response = await api.get('/orders');
+      const response = await api.get('/orders', authConfig());
       const apiOrders = response?.data || response;
       if (Array.isArray(apiOrders) && apiOrders.length > 0) {
         const localOrders = orderService._getLocalOrders();
@@ -81,7 +98,7 @@ export const orderService = {
         : statusPayload;
 
     try {
-      await api.patch(`/orders/${id}/status`, { status: newStatus });
+      await api.patch(`/orders/${id}/status`, { status: newStatus }, authConfig());
     } catch (error) {
       // Backend offline: the local update below still applies
     }

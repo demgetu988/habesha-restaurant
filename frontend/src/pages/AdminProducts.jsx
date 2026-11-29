@@ -25,32 +25,9 @@ const AdminProducts = () => {
     return found ? found[col] : key;
   };
 
-  const [products, setProducts] = useState([
-    { 
-      id: 1, 
-      name: { en: 'Risotto Pasta', amh: 'ሪሶቶ ፓስታ', oro: 'Pasta Risotto' }, 
-      category: 'Pasta & Rice', 
-      price: 150, 
-      description: { en: 'risotto pasta with flavor oil with some salt, honey...', amh: 'ሪሶቶ ፓስታ በቅመም ዘይት እና ጨው...', oro: 'Pasta Risotto zayitii fi dhamaqaan...' }, 
-      image: '/images/risotto pasta.jpg' 
-    },
-    { 
-      id: 2, 
-      name: { en: 'Doro Wat', amh: 'ዶሮ ወጥ', oro: 'Doroo Wat' }, 
-      category: 'Chicken Dishes', 
-      price: 450, 
-      description: { en: 'Spicy chicken stew with hard-boiled eggs and injera.', amh: 'ቅመም የበዛበት የዶሮ ወጥ ከቁንዶ በርበሬ እና እንጀራ ጋር።', oro: 'Marqaa fi Doroo qamiisii fi injeraa wajjin.' }, 
-      image: '/images/doro.jpg' 
-    },
-    { 
-      id: 3, 
-      name: { en: 'Kitfo Special', category: 'Beef Dishes', amh: 'ልዩክትፎ', oro: 'Kitfoo Addaa' }, 
-      category: 'Beef Dishes', 
-      price: 500, 
-      description: { en: 'Minced raw beef warmed in spiced clarified butter and mitmita.', amh: 'የተከተፈ ጥሬ ሥጋ በቅቤ እና ሚጥሚጣ የተዘጋጀ።', oro: 'Foon nyaataa qulqulluu qoriitii fi qamiisii wajjin.' }, 
-      image: '/images/kitfo.jpg' 
-    }
-  ]);
+  // (a) The list now starts empty and is filled from the database (no fake demo dishes)
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -62,11 +39,12 @@ const AdminProducts = () => {
     image: '' 
   });
 
+  // 'Dessert' (not 'Desserts') so it matches the Dessert button on the user Menu page
   const categories = [
     'Breakfast',
     'Beef Dishes',
     'Chicken Dishes',
-    'Desserts',
+    'Dessert',
     'Hot Drinks',
     'Cold Drinks',
     'Vegetarian',
@@ -81,15 +59,17 @@ const AdminProducts = () => {
     fetchProducts();
   }, []);
 
+  // (b) Loads the real list from the database
   const fetchProducts = async () => {
     try {
       const res = await foodService.getAll();
-      const fetched = res.data || res || [];
-      if (fetched.length > 0) {
-        setProducts(fetched);
-      }
+      const fetched = res?.data || res || [];
+      setProducts(Array.isArray(fetched) ? fetched : []);
     } catch (error) {
-      console.warn("Backend offline, using local state management for products.");
+      console.error('Could not load products:', error);
+      toast.error('Could not load the menu from the server.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -117,6 +97,7 @@ const AdminProducts = () => {
     setIsModalOpen(true);
   };
 
+  // (c) Saves to the database. Errors are shown, never hidden.
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     const anyName = typeof formData.name === 'object'
@@ -128,45 +109,39 @@ const AdminProducts = () => {
     }
 
     try {
-      // The other two languages are translated automatically
-      const translated = await translateMissing(formData);
-      const payload = {
-        ...translated,
-        price: Number(formData.price)
-      };
+      // Missing languages are translated automatically; if that fails, save what was typed
+      let translated = formData;
+      try {
+        translated = await translateMissing(formData);
+      } catch (err) {
+        console.warn('Auto-translate failed, saving without it.');
+      }
+      const payload = { ...translated, price: Number(formData.price) };
 
       if (editingProduct) {
-        const prodId = editingProduct._id || editingProduct.id;
-        try {
-          if (foodService.update) await foodService.update(prodId, payload);
-        } catch (err) {}
-        setProducts(products.map(p => (p._id === prodId || p.id === prodId) ? { ...p, ...payload } : p));
-        toast.success('Product updated successfully with 3 languages!');
+        await foodService.update(editingProduct._id || editingProduct.id, payload);
+        toast.success('Dish updated successfully!');
       } else {
-        try {
-          if (foodService.create) await foodService.create(payload);
-        } catch (err) {}
-        const newProduct = {
-          id: Date.now(),
-          ...payload
-        };
-        setProducts([newProduct, ...products]);
-        toast.success('New multi-language menu item added successfully!');
+        await foodService.create(payload);
+        toast.success('New dish added successfully!');
       }
 
+      await fetchProducts(); // reload the real list from the database
       setIsModalOpen(false);
     } catch (error) {
-      toast.error('Failed to save dish.');
+      toast.error(error?.response?.data?.message || 'Failed to save dish.');
     }
   };
 
+  // (d) Deletes from the database
   const handleDeleteProduct = async (id) => {
-    if (window.confirm('Are you sure you want to delete this menu item?')) {
-      try {
-        if (foodService.delete) await foodService.delete(id);
-      } catch (err) {}
-      setProducts(products.filter(p => (p._id || p.id) !== id));
+    if (!window.confirm('Are you sure you want to delete this menu item?')) return;
+    try {
+      await foodService.delete(id);
       toast.success('Product removed from menu.');
+      await fetchProducts();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to delete dish.');
     }
   };
 
@@ -221,6 +196,22 @@ const AdminProducts = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+              {loading && (
+                <tr>
+                  <td colSpan={5} className="py-10 px-6 text-center text-gray-400 text-sm">
+                    Loading menu...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && products.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-10 px-6 text-center text-gray-400 text-sm">
+                    No dishes yet. Click "Add Dish" to create the first one.
+                  </td>
+                </tr>
+              )}
+
               {products.map((product) => {
                 const prodId = product._id || product.id;
                 return (
@@ -336,7 +327,7 @@ const AdminProducts = () => {
                   type="text" 
                   value={formData.image}
                   onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  placeholder="/images/risotto pasta.jpg"
+                  placeholder="/images/risotto-pasta.jpg"
                   className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium outline-none focus:border-amber-500 text-gray-900 dark:text-white"
                 />
               </div>

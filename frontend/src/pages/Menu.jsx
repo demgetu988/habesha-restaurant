@@ -37,6 +37,18 @@ const sectionOf = (categoryValue) => (isDrinkCategory(categoryValue) ? 'drinks' 
 // Cart items use `qty`; older code used `quantity`. Accept both.
 const getItemQty = (item) => Number(item.qty ?? item.quantity ?? 1) || 1;
 
+// (a) Dishes from the database have names like { en, amh, oro }.
+// pickText gives the text in the visitor's language, englishText gives the English one.
+const LANG_KEY = { en: 'en', am: 'amh', om: 'oro' };
+const pickText = (value, language) => {
+  if (value && typeof value === 'object') {
+    return value[LANG_KEY[language] || 'en'] || value.en || value.amh || value.oro || '';
+  }
+  return value || '';
+};
+const englishText = (value) =>
+  value && typeof value === 'object' ? value.en || value.amh || value.oro || '' : value || '';
+
 const Menu = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = (searchParams.get('search') || '').trim();
@@ -57,7 +69,8 @@ const Menu = () => {
 
   const { isAuthenticated } = useAuth();
   const { cart, addToCart, getTotal } = useCart();
-  const { t } = useLanguage();
+  // (b) `language` is needed to show dish names in the visitor's language
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
 
   const cartCount = cart.reduce((total, item) => total + getItemQty(item), 0);
@@ -93,19 +106,21 @@ const Menu = () => {
         const fetched = res?.data || res || [];
         const fetchedItems = Array.isArray(fetched) ? fetched : [];
 
-        // Combine backend/local storage items with static fallback items so admin-added items show up
+        // Combine database items with static fallback items so admin-added items show up
         const combinedMap = new Map();
         MASTER_FALLBACK_MENU.forEach((item) => combinedMap.set(item.name.toLowerCase(), item));
 
+        // (c) Database dishes: name and description are { en, amh, oro }
         fetchedItems.forEach((item) => {
-          if (item && item.name) {
-            combinedMap.set(item.name.toLowerCase(), {
+          const englishName = englishText(item?.name);
+          if (item && englishName) {
+            combinedMap.set(englishName.toLowerCase(), {
               _id: item._id || item.id || Date.now(),
-              name: item.name,
+              name: pickText(item.name, language) || englishName,
               category: (item.category || '').toLowerCase(),
               price: Number(item.price) || 0,
               image: item.image || '/images/home.jpg',
-              description: item.description || 'Freshly prepared dish.',
+              description: pickText(item.description, language) || 'Freshly prepared dish.',
               ingredients: item.ingredients || []
             });
           }
@@ -125,7 +140,7 @@ const Menu = () => {
     return () => {
       cancelled = true;
     };
-  }, [category]);
+  }, [category, language]);
 
   // Items shown: a search looks through everything, otherwise only the selected tab
   const filteredFoods = useMemo(() => {

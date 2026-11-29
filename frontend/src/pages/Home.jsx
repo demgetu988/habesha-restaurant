@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { foodService } from '../services/foodService';
+import { foodService } from '../services/foodService.old';
 import { contactService } from '../services/contactService';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';

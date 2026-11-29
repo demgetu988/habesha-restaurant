@@ -9,6 +9,7 @@ import contentRoutes from './routes/contentRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { testDBConnection } from './config/db.js';
 import roomBookingRoutes from './routes/roomBookingRoutes.js';
+import foodRoutes from './routes/foodRoutes.js';
 // ...
 
 // These route files exist in your project (app.js imports them) but this server never mounted them.
@@ -63,7 +64,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/translate', translateRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api/room-bookings', roomBookingRoutes);
-// app.use('/api/foods', foodRoutes);
+ app.use('/api/foods', foodRoutes);
 // app.use('/api/reservations', reservationRoutes);
 // app.use('/api/admin', dashboardRoutes);
 
